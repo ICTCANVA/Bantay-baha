@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bantay Baha | Flood monitor</title>
+<meta name="claude:search" content="A flood monitoring dashboard with a water depth staff gauge, alert level, recent reading chart and log, and a test reading form. Works on phones.">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#06121f;--panel:#0d2033;--ink:#f0f8ff;--mute:#93abc2;--line:#1f3b56;--water:#35c6f4;--safe:#3ee6a0;--warn:#ffc14d;--crit:#ff5f6d;--tone:#6d87a0}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#eef5fa;--panel:#fff;--ink:#0a2236;--mute:#54708a;--line:#d3e2ee;--water:#0b84b5;--safe:#0d7f54;--warn:#9a5b00;--crit:#c6283a}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Sora,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+body.SAFE{--tone:var(--safe)}body.WARNING{--tone:var(--warn)}body.CRITICAL{--tone:var(--crit)}
+main{max-width:1280px;margin:auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:1.5rem;font-weight:800}h2{font-size:1.05rem;margin-bottom:12px}
+.sub,.mute,small{color:var(--mute)}
+#conn{font-size:.85rem;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:8px 14px}
+#conn::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mute);margin-right:8px}
+#conn.live::before{background:var(--safe);box-shadow:0 0 10px var(--safe)}
+.scene{position:relative;overflow:hidden;min-height:520px;border-radius:24px;color:#fff;background:linear-gradient(#10253d,#2b4d6e);border:2px solid var(--tone)}
+#water{position:absolute;inset:auto 0 0;height:0;background:linear-gradient(#1aa7d8,#064a73);transition:height 1.2s}
+#water::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='22'%3E%3Cpath d='M0 11Q30 0 60 11T120 11V22H0Z' fill='%231aa7d8'/%3E%3C/svg%3E") repeat-x;animation:wave 4s linear infinite}
+@keyframes wave{to{background-position:120px 0}}
+.mark{position:absolute;left:0;right:0;border-top:2px dashed;font-size:.75rem;font-weight:600;padding-right:62px;text-align:right}
+.ruler{position:absolute;top:0;bottom:0;right:0;width:52px;background:repeating-linear-gradient(to top,#fff9 0 2px,transparent 2px calc(100%/30));-webkit-mask:linear-gradient(90deg,transparent 60%,#000 60%);mask:linear-gradient(90deg,transparent 60%,#000 60%)}
+.info{position:relative;z-index:1;padding:28px 70px 28px 24px;text-shadow:0 2px 12px #000a}
+.level{display:inline-block;background:var(--tone);color:#04131f;text-shadow:none;font-weight:800;border-radius:99px;padding:6px 20px;font-size:1.2rem}
+.depth{font-size:clamp(3.4rem,13vw,7rem);font-weight:800;line-height:1.1;margin:16px 0}
+.info p{max-width:34ch}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stats div,section.card,details{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;min-width:0}
+.stats b{display:block;font-size:clamp(1.1rem,4vw,1.7rem)}
+.side{display:flex;flex-direction:column;gap:16px;min-width:0}
+svg{width:100%;height:220px;display:block}
+ol{list-style:none;padding:0;max-height:330px;overflow-y:auto}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+li small{display:block}li b{min-width:86px;text-align:right;font-size:.8rem}
+li b.SAFE{color:var(--safe)}li b.WARNING{color:var(--warn)}li b.CRITICAL{color:var(--crit)}
+summary{cursor:pointer;font-weight:600}
+form{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+input,button{font:inherit;font-size:16px;border-radius:10px;padding:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);flex:1 1 180px}
+button{background:var(--water);border:0;color:var(--bg);font-weight:800;cursor:pointer}
+@media(min-width:900px){main{grid-template-columns:minmax(0,5fr) minmax(0,6fr);padding:28px}header,details{grid-column:1/-1}.scene{min-height:680px}}
+@media(prefers-reduced-motion:reduce){#water,#water::before{transition:none;animation:none}}
+</style></head><body><main>
+<header><div><h1>Bantay Baha</h1><p class="sub">Flood monitor over 4G, with SMS alerts</p></div><div id="conn">Standby</div></header>
+<section class="scene" aria-label="Water depth, 0 to 30 centimeters">
+<div id="water"></div><div class="ruler"></div>
+<div class="mark" style="bottom:66.67%;color:#ff8d97">Critical 20 cm</div>
+<div class="mark" style="bottom:50%;color:#ffd27d">Warning 15 cm</div>
+<div class="info" aria-live="polite"><div class="level" id="status">No data</div><div class="depth" id="depth">-- cm</div>
+<p id="advice">Waiting for the first reading from the prototype.</p><p id="updated"></p></div></section>
+<div class="side">
+<div class="stats"><div><small>Highest</small><b id="peak">--</b></div><div><small>Change</small><b id="change">--</b></div><div><small>To warning</small><b id="gap">--</b></div></div>
+<section class="card"><h2>Water level trend</h2><svg id="chart" viewBox="0 0 300 150" preserveAspectRatio="none" role="img" aria-label="Recent water depth"></svg><small>Last 30 readings, oldest on the left</small></section>
+<section class="card"><h2>Recent readings</h2><ol id="rows"><li class="mute">No readings yet.</li></ol></section></div>
+<details><summary>Send a test reading</summary>
+<form id="form"><input id="cm" type="number" step="0.1" min="0" max="30" placeholder="Depth in cm" aria-label="Depth in cm" required>
+<input id="key" type="password" placeholder="Device key" aria-label="Device key" required>
+<button>Send test reading</button></form><p id="msg" role="status"></p></details>
+</main><script>
+const $ = id => document.getElementById(id);
+const ADVICE = { SAFE: "Water is below the warning mark.", WARNING: "Water is rising. Get ready and keep watching.", CRITICAL: "Critical level. Follow evacuation advice from local authorities." };
+const y = d => 150 - Math.min(d, 30) * 5;
+async function load() {
+  try {
+    const res = await fetch("/api/reading", { cache: "no-store" });
+    if (!res.ok) throw 0;
+    const log = await res.json();
+    const live = log.find(r => r.path === "4G SIM");
+    const on = live && Date.now() - new Date(live.time) < 180000;
+    $("conn").textContent = on ? "Live" : "Standby: no recent sensor data";
+    $("conn").className = on ? "live" : "";
+    const r = live && on ? live : log[0];
+    if (!r) return;
+    document.body.className = r.status;
+    const d = log.map(x => x.depth), diff = log[1] ? d[0] - d[1] : 0;
+    $("peak").textContent = Math.max(...d).toFixed(1) + " cm";
+    $("change").textContent = (diff > 0 ? "+" : "") + diff.toFixed(1) + " cm";
+    $("gap").textContent = r.depth >= 15 ? "Passed" : (15 - r.depth).toFixed(1) + " cm";
+    $("status").textContent = r.status[0] + r.status.slice(1).toLowerCase();
+    $("depth").textContent = r.depth.toFixed(1) + " cm";
+    $("water").style.height = Math.max(0, Math.min(r.depth / 30 * 100, 100)) + "%";
+    $("advice").textContent = (r.path === "4G SIM" ? "" : "TEST READING. ") + ADVICE[r.status];
+    $("updated").textContent = (on ? "Updated " : "Last known, ") + new Date(r.time).toLocaleString();
+    const pts = log.slice().reverse().map((x, i, a) => `${a.length > 1 ? i * 300 / (a.length - 1) : 150},${y(x.depth)}`);
+    const line = (d, c) => `<line x1="0" x2="300" y1="${y(d)}" y2="${y(d)}" stroke="var(${c})" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`;
+    $("chart").innerHTML = line(15, "--warn") + line(20, "--crit") +
+      `<polygon points="${pts[0].split(",")[0]},150 ${pts.join(" ")} ${pts.at(-1).split(",")[0]},150" fill="var(--water)" opacity=".18"/>` +
+      `<polyline points="${pts.join(" ")}" fill="none" stroke="var(--water)" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+    $("rows").innerHTML = log.map(x => `<li><span>${new Date(x.time).toLocaleString()}<small>${x.path}</small></span><span>${x.depth.toFixed(1)} cm</span><b class="${x.status}">${x.status}</b></li>`).join("");
+  } catch {
+    $("conn").textContent = "Can't reach the server";
+    $("conn").className = "";
+  }
+}
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const res = await fetch("/api/reading", { method: "POST", headers: { "x-api-key": $("key").value }, body: new URLSearchParams({ depth: $("cm").value, test: "1" }) });
+    $("msg").textContent = res.ok ? "Test reading sent." : res.status === 401 ? "Wrong device key." : "Not sent. Error " + res.status + ".";
+    load();
+  } catch { $("msg").textContent = "Not sent. Check your connection."; }
+};
+load(); setInterval(load, 10000);
+</script></body></html>
